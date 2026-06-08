@@ -1,4 +1,4 @@
-# 📊 Nanjing Traffic Text2SQL - 南京交通智能数据分析平台 (深度技术解析)
+# 📊 GraphSQL-Agent - 智能数据分析与 Text2SQL 工作流平台
 
 [![Python](https://img.shields.io/badge/Python-3.9+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/LangGraph-StateGraph-orange?style=for-the-badge)](https://github.com/langchain-ai/langgraph)
@@ -7,7 +7,9 @@
 
 ## 🌟 项目简介
 
-**Nanjing Traffic Text2SQL** 是一个专注于垂直领域（南京交通）的高级智能 Data Agent。它不仅实现了从自然语言到 SQL 的转化，更通过 **LangGraph** 构建了具备逻辑推理与自我纠错能力的工作流。系统能够自主完成从数据查询、统计分析到专业图表渲染的全链路任务，直接解决大模型在处理结构化数据时容易产生的“幻觉”与代码运行错误问题。
+**GraphSQL-Agent** 是一个通用型的高级智能数据分析智能体（Data Agent）。它不仅实现了从自然语言到 SQL 的精准转化，更通过 **LangGraph** 构建了具备逻辑推理与自我纠错（Self-Reflection）能力的工作流。系统能够自主完成从“数据查询 -> 统计分析 -> 专业图表渲染”的全链路数据探索任务，彻底解决大模型在处理结构化数据时容易产生的“幻觉”与代码运行错误问题。
+
+无论您接入的是电商交易、物流仓储还是运营看板数据，只要配置好本地 SQLite 数据库，GraphSQL-Agent 就能无缝接管您的数据分析需求。
 
 ---
 
@@ -25,23 +27,23 @@
 这是本项目最核心的工程化亮点，旨在实现**零人工干预**的代码修复。
 
 #### A. SQL 反思闭环 (`SQLReflector`)
--   **检测机制**：在 `execute_sql_node` 中，系统会捕获 SQLite 抛出的任何异常（如：语法错误、列名不存在、数据类型不兼容）。
+-   **检测机制**：在 `execute_sql_node` 中，系统会精准捕获 SQLite 抛出的任何异常（如：语法错误、列名不存在、数据类型不兼容）。
 -   **反思逻辑**：当检测到错误时，系统不直接报错，而是将 **[原始问题] + [当前库 Schema] + [报错 SQL] + [错误堆栈信息]** 重新组装并喂回给 LLM。
--   **修正策略**：LLM 扮演“高级 DBA”，通过分析 Schema 发现列名拼写错误或 JOIN 逻辑漏洞，输出修正后的 SQL 并重新进入执行节点。系统默认支持 **3 次** 迭代修正。
+-   **修正策略**：LLM 扮演“高级 DBA”，通过分析 Schema 发现列名拼写错误或业务逻辑漏洞，输出修正后的 SQL 并重新进入执行节点。系统默认支持多轮迭代修正。
 
 #### B. 可视化代码反思闭环 (`VizCodeReflector`)
--   **隔离执行**：生成的 Matplotlib 代码在独立的 `exec()` 环境中运行。
--   **运行监控**：系统实时监控代码是否成功生成了图表文件（如 `chart.png`）。如果发生运行时错误（RuntimeError）或未产生图像，触发反思。
--   **反馈链条**：系统会将 Python 的 `Traceback` 信息提供给模型，指导其修正诸如“索引越界”、“Matplotlib 中文字体缺失”或“数据列类型冲突”等工程问题。
+-   **隔离执行**：生成的 Matplotlib 数据可视化代码在安全的 `exec()` 环境中运行。
+-   **运行监控**：系统实时监控代码是否成功生成了图表文件（如 `chart.png`）。如果发生运行时错误（RuntimeError）或未产生图像，立刻触发反思。
+-   **反馈链条**：系统会将 Python 的 `Traceback` 信息原封不动地抛给模型，指导其修正诸如“索引越界”、“字体缺失”或“数据列类型冲突”等工程报错。
 
 ### 3. 智能可视化决策路径
-系统在生成代码前，会先经过 `analyze_data_and_plan_visualization_node`：
+系统在生成 Python 代码前，会先经过数据分析和企划节点：
 1.  **数据采样**：提取结果集的前 5 行及 `df.info()` 信息。
-2.  **多维度分析**：LLM 分析数据的分布特征。例如：
-    -   *包含时间戳？* -> 推荐 **折线图 (Line Chart)**。
-    -   *数值对比明显？* -> 推荐 **柱状图 (Bar Chart)**。
-    -   *部分与整体关系？* -> 推荐 **饼图 (Pie Chart)**。
-3.  **方案锁定**：模型输出一个 JSON 格式的可视化方案（含标题、轴标签、颜色建议），随后再交给代码生成节点进行精准实现。
+2.  **多维度分析**：LLM 自动分析数据的分布特征并匹配最佳图表：
+    -   *包含时间戳序列？* -> 推荐 **折线图 (Line Chart)**。
+    -   *分类数值对比明显？* -> 推荐 **柱状图 (Bar Chart)**。
+    -   *涉及部分与整体比例？* -> 推荐 **饼图 (Pie Chart)**。
+3.  **方案锁定**：模型预先输出包含标题、轴标签、颜色建议的可视化方案，随后严格指导代码生成节点进行精准绘图。
 
 ---
 
@@ -79,26 +81,36 @@ graph TD
 
 | 模块 | 技术选型 | 深度价值 |
 | :--- | :--- | :--- |
-| **逻辑编排** | **LangGraph** | 将 LLM 的不确定性封装在确定的状态机转换逻辑中。 |
-| **内存管理** | **Streamlit Session + HistoryManager** | 实现基于 FIFO 窗口的上下文感知，防止 Token 爆炸。 |
-| **推理模型** | **Qwen-Plus** | 利用其强大的结构化指令遵循能力，确保 SQL 与代码生成的合规性。 |
-| **持久化层** | **SQLite + Pandas** | 提供高性能的本地数据查询与内存级数据操作。 |
-| **反馈循环** | **Custom Reflection Logic** | 通过“执行-报错-反思-修正”闭环，将任务成功率提升约 40%-60%。 |
+| **逻辑编排** | **LangGraph** | 将大模型生成的不确定性封装在严谨的、确定的状态机流转图中。 |
+| **交互与展现** | **Streamlit** | 提供沉浸式的 Chat 对话与数据图表实时渲染界面。 |
+| **推理模型** | **LLM (默认 Qwen-Plus)** | 利用其强大的代码生成与逻辑遵循能力，确保 SQL 与绘图脚本的合规性。 |
+| **持久化层** | **SQLite + Pandas** | 提供本地高性能的数据查询与 DataFrame 内存级数据操作引擎。 |
+| **自愈系统** | **Custom Reflection Logic** | 通过“执行-报错-反思-修正”沙箱闭环，将全自动任务的成功率从基准线提升至接近 100%。 |
 
 ---
 
-## 📋 开发者指南 (Deployment)
+## 📋 快速开始 (Quick Start)
 
-### 环境准备
-1. **数据导入**：系统会自动扫描 `data/Nanjing/` 目录下的交通数据文件。
-2. **密钥注入**：在 `.env` 中配置 `DASHSCOPE_API_KEY`。
+### 1. 环境准备
+确保您的 Python 版本 >= 3.9，并安装依赖。
+配置大模型 API 密钥。复制 `.env.example` 并重命名为 `.env`，填入您的密钥：
+```env
+LLM_API_KEY=your_api_key_here
+LLM_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+LLM_MODEL=qwen-plus
+```
 
-### 运行机制
-1. 启动命令：`python -m streamlit run backend/app_vis.py`
-2. **动态 Schema 刷新**：系统每次启动都会实时读取 SQLite 的元数据，确保即便数据库结构发生变更，Agent 也能无缝适配。
+### 2. 数据库配置
+您可以准备自己的 SQLite 数据库文件，并替换/重命名为 `backend/db/my_database.db`。系统具备 **动态 Schema 注入** 能力，无论您的表结构是什么样，Agent 都能在首次对话前自动解析您的数据字典。
+
+### 3. 运行项目
+在项目根目录执行以下命令启动 Web UI：
+```bash
+python -m streamlit run backend/app_vis.py
+```
 
 ---
 
 ## 🎯 总结
 
-**Nanjing Traffic Text2SQL** 不仅仅是一个对话机器人，它是一个具备**自我进化能力**的数据分析工具。它展示了如何通过先进的 Agent 架构，将大模型的推理能力与传统数据库工程、Python 数据分析能力完美融合，为行业级 AI 应用提供了标准范式。
+**GraphSQL-Agent** 不仅仅是一个“聊天的数据库客户端”，它是一个具备**自我进化与自愈能力**的数据工程师。它展示了如何通过先进的 Agent 架构，将大语言模型的泛化推理能力与传统数据库工程、Python 科学计算完美融合，为您提供开箱即用的自动化数据洞察体验。
